@@ -699,7 +699,21 @@ class Script:
                         )
                     )
 
-        self.update_bytecode(expressions)
+        # Games built against Ren'Py 8.5.2 may install a "bytecode_trim" patch
+        # that keeps the expression list in self.all_pyexpr, filters it, and
+        # then calls the original update_bytecode() with no arguments. Keep
+        # publishing the list there and call the method without arguments so
+        # both the patched and the unpatched versions work.
+        self.all_pyexpr = list(expressions or [])
+
+        try:
+            self.update_bytecode(expressions)
+        except TypeError:
+            # An incompatible game-side patch is installed. Drop it and use
+            # the engine's own implementation; trimming is only an
+            # optimization, so the result is still correct.
+            Script.update_bytecode = _engine_update_bytecode
+            _engine_update_bytecode(self, self.all_pyexpr)
 
         for node in all_stmts:
             if isinstance(node, renpy.ast.Testcase):
@@ -1086,9 +1100,15 @@ class Script:
         """
         Compiles the PyCode objects in self.all_pycode, updating the
         cache. Clears out self.all_pycode.
+
+        `expressions` defaults to self.all_pyexpr, which is where Ren'Py 8.5.2
+        kept this list. That keeps game-side patches written against 8.5.2
+        (the "bytecode_trim" patch shipped by some games) working when they
+        call the original method with a single argument.
         """
 
         if expressions is not None:
+            expressions = getattr(self, "all_pyexpr", None) or []
             for expr, context in expressions:
                 if context == "unknown":
                     mode = "eval"
@@ -1234,3 +1254,9 @@ class Script:
     def __del__(self):
         for v in self.namemap.values():
             v._kill()
+
+
+# Pristine reference to the engine implementation, kept so that game-side
+# monkeypatches (for example the "bytecode_trim" patch shipped by games built
+# against an older 8.5.x) can be discarded instead of breaking script loading.
+_engine_update_bytecode = Script.update_bytecode
