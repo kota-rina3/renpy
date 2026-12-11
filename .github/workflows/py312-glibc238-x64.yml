@@ -35,6 +35,45 @@ jobs:
           libjpeg-dev \
           pkg-config
 
+    # Ren'Py master 的 renpy/pygame/sdl.pxd 是按 SDL 3.4 生成绑定的，
+    # deepin crimson 仓库里的 libsdl3-dev 只有 3.2.x，用 3.2 的头编译
+    # locals.c 就会因为 SDL_EVENT_WINDOW_HDR_STATE_CHANGED /
+    # SDL_EVENT_SCREEN_KEYBOARD_SHOWN 等 3.4 才有的常量报 "undeclared"。
+    # 因此这里源码编译 SDL3 3.4.0 与 SDL3_image 3.4.0 到 /usr/local。
+    - name: 源码编译 SDL3 3.4.0
+      run: |
+        set -e
+        apt install -y --no-install-recommends \
+          build-essential cmake ninja-build curl \
+          libasound2-dev libdbus-1-dev libdecor-0-dev libdrm-dev libegl-dev \
+          libgbm-dev libgl-dev libgles-dev libibus-1.0-dev libpipewire-0.3-dev \
+          libpulse-dev libsndio-dev libudev-dev libwayland-dev wayland-protocols \
+          libx11-dev libxcursor-dev libxext-dev libxfixes-dev libxi-dev \
+          libxinerama-dev libxkbcommon-dev libxrandr-dev libxss-dev libxt-dev \
+          libxv-dev libxxf86vm-dev \
+          libpng-dev libjpeg-dev libwebp-dev \
+          zlib1g-dev libbrotli-dev
+
+        curl -sSL https://github.com/libsdl-org/SDL/archive/refs/tags/release-3.4.0.tar.gz | tar xz -C "$RUNNER_TEMP"
+        cmake -S "$RUNNER_TEMP/SDL-release-3.4.0" -B "$RUNNER_TEMP/build-sdl3" -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX=/usr/local \
+          -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL_TESTS=OFF
+        cmake --build "$RUNNER_TEMP/build-sdl3" -j"$(nproc)"
+        cmake --install "$RUNNER_TEMP/build-sdl3"
+
+        curl -sSL https://github.com/libsdl-org/SDL_image/archive/refs/tags/release-3.4.0.tar.gz | tar xz -C "$RUNNER_TEMP"
+        cmake -S "$RUNNER_TEMP/SDL_image-release-3.4.0" -B "$RUNNER_TEMP/build-sdlimage" -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX=/usr/local \
+          -DSDLIMAGE_VENDORED=OFF -DSDLIMAGE_TESTS=OFF -DSDLIMAGE_INSTALL_TESTS=OFF
+        cmake --build "$RUNNER_TEMP/build-sdlimage" -j"$(nproc)"
+        cmake --install "$RUNNER_TEMP/build-sdlimage"
+
+        ldconfig
+        export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH
+        pkg-config --modversion sdl3 sdl3-image
+
     - name: 安装 Python 模块
       run: |
         pip3 config set global.index-url https://mirrors.aliyun.com/pypi/simple
@@ -43,10 +82,16 @@ jobs:
 
     - name: 编译renpy运行所需模块
       continue-on-error: true
+      env:
+        # setuplib.py 用 pkg-config 解析 sdl3 / sdl3-image，必须命中 /usr/local 的 3.4.0
+        PKG_CONFIG_PATH: /usr/local/lib/pkgconfig
       run: |
         ./run.sh --build
         mkdir ./ayasaki
         cp -R renpy renpy.py *.so ./ayasaki/
+        # 若产物要在只有 SDL3 3.2 的 deepin 25 上直接运行，取消下面一行注释，
+        # 把 3.4 的运行时库一起打包（二进制里带 -rpath /usr/local/lib）。
+        # cp -a /usr/local/lib/libSDL3*.so* ./ayasaki/
 
     - name: 上传构建产物
       uses: actions/upload-artifact@v4
