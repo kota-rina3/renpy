@@ -43,16 +43,22 @@ jobs:
     - name: 源码编译 SDL3 3.4.0
       run: |
         set -e
+        # 依赖清单取自 SDL 3.4.0 docs/README-linux.md 的 Ubuntu 22.04+ 全套，
+        # 缺 libxtst-dev 就会报 "Couldn't find dependency package for XTEST"。
         apt install -y --no-install-recommends \
-          build-essential cmake ninja-build curl \
-          libasound2-dev libdbus-1-dev libdecor-0-dev libdrm-dev libegl-dev \
-          libgbm-dev libgl-dev libgles-dev libibus-1.0-dev libpipewire-0.3-dev \
-          libpulse-dev libsndio-dev libudev-dev libwayland-dev wayland-protocols \
-          libx11-dev libxcursor-dev libxext-dev libxfixes-dev libxi-dev \
-          libxinerama-dev libxkbcommon-dev libxrandr-dev libxss-dev libxt-dev \
-          libxv-dev libxxf86vm-dev \
-          libpng-dev libjpeg-dev libwebp-dev \
+          build-essential cmake ninja-build curl git make pkg-config \
+          libasound2-dev libpulse-dev libsndio-dev libpipewire-0.3-dev \
+          libjack-jackd2-dev libfribidi-dev libthai-dev \
+          libdbus-1-dev libibus-1.0-dev libudev-dev libdecor-0-dev \
+          libdrm-dev libgbm-dev libegl-dev libgl-dev libgles-dev \
+          libwayland-dev wayland-protocols libxkbcommon-dev \
+          libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+          libxi-dev libxinerama-dev libxrender-dev libxss-dev libxtst-dev \
+          libxt-dev libxv-dev libxxf86vm-dev \
+          libpng-dev libjpeg-dev libwebp-dev libtiff-dev \
           zlib1g-dev libbrotli-dev
+        # 可选依赖，缺了不阻塞（liburing 只在较新的发行版里有）
+        apt install -y --no-install-recommends liburing-dev || true
 
         curl -sSL https://github.com/libsdl-org/SDL/archive/refs/tags/release-3.4.0.tar.gz | tar xz -C "$RUNNER_TEMP"
         cmake -S "$RUNNER_TEMP/SDL-release-3.4.0" -B "$RUNNER_TEMP/build-sdl3" -G Ninja \
