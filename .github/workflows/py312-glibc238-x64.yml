@@ -63,7 +63,7 @@ jobs:
         cmake -S "$RUNNER_TEMP/SDL-release-3.4.0" -B "$RUNNER_TEMP/build-sdl3" -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_INSTALL_PREFIX=/usr/local \
-          -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL_TESTS=OFF
+          -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL_TESTS=OFF -DSDLIMAGE_PNG_LIBPNG=OFF
         cmake --build "$RUNNER_TEMP/build-sdl3" -j"$(nproc)"
         cmake --install "$RUNNER_TEMP/build-sdl3"
 
