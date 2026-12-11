@@ -79,8 +79,20 @@ locked = False
 # The title of the game window.
 window_title = None
 
+# No window title bar.
+borderless_window = False
+
+# If True, a long left-click (hold for 0.3 seconds then drag) in
+# a borderless window will move the window.  Only has an effect when
+# borderless_window is also True.
+borderless_window_drag = True
+
 # An image file containing the window icon image.
 window_icon = None
+
+# If true, the game window is kept above other windows by the window manager.
+# This is not honored on all platforms.
+window_always_on_top = False
 
 # The same, but only used on MS windows.
 windows_icon = None
@@ -104,7 +116,7 @@ debug_sound = os.environ.get("RENPY_DEBUG_SOUND", False)
 rollback_enabled = True
 
 # If the rollback is longer than this, we may trim it.
-rollback_length = 128
+rollback_length = 192
 
 # If set to True, clicking while in rollback will keep the roll forward
 # buffer if the data has not changed.
@@ -313,7 +325,7 @@ editor_transient = None  # os.environ.get('RENPY_EDITOR_TRANSIENT', editor)
 editor_file_separator = None  # os.environ.get('RENPY_EDITOR_FILE_SEPARATOR', '" "')
 
 # Enable developer mode?
-developer = False  # Changed to True or False in the init code.
+developer = True  # Changed to True or False in the init code.
 
 # The value of developer requested by the creator (True, False, or "auto")
 original_developer = False
@@ -537,6 +549,9 @@ log_enable = True
 
 # Should we log text overflows?
 debug_text_overflow = False
+
+# Should we display layout boundaries (colored borders around each displayable)?
+debug_layout = False
 
 # Should underfull grids raise an exception?
 allow_underfull_grids = True
@@ -836,6 +851,9 @@ translate_comments = []
 
 # Should we try detect user locale on first launch?
 enable_language_autodetect = False
+
+# If False, the game will exit with a message when launched a second time.
+allow_second_launch = True
 
 # A function from (locale, region) -> existing language.
 locale_to_language_function = None
@@ -1159,6 +1177,18 @@ touch_keyboard = os.environ.get("RENPY_TOUCH_KEYBOARD", False)
 # largest texture size.
 max_texture_size = (4096, 4096)
 fbo_size = max_texture_size
+
+# When set to (width, height), the scene is always rendered at this
+# internal resolution into an intermediate FBO, then scaled to the
+# display. This decouples render resolution from display resolution.
+# When None (the default), the scene renders directly at the drawable
+# resolution.
+fixed_resolution = (1280, 720) # Game Compat
+
+# The texture filter used when scaling from fixed_resolution to the
+# display. "linear" for smooth bilinear scaling (default),
+# "nearest" for pixel-art style crisp scaling.
+fixed_resolution_filter = "linear" # Game Compat
 
 # Names to ignore the redefinition of.
 lint_ignore_redefine = ["gui.about"]

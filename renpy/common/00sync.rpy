@@ -82,7 +82,7 @@ init 1100 python hide:
     if config.savedir is None:
         config.has_sync = None
     elif config.has_sync or os.path.isdir(config.savedir + "/sync"):
-        config.extra_savedirs.append(config.savedir + "/sync")
+        config.extra_savedirs.append(config.savedir)
 
 init -1100 python in _sync:
 

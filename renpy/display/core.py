@@ -42,7 +42,11 @@ if TYPE_CHECKING:
     from renpy.display.ime import IMECandidates
 
 import_time = time.time()
+
 import_perf_time = time.perf_counter()
+
+# Window drag manager for borderless windows (long-press to drag).
+from renpy.display.window_drag import WindowDragManager
 
 try:
     import android
@@ -709,6 +713,9 @@ class Interface:
         # rest of a mousepress after a longpress occurs.
         self.ignore_touch = False
 
+        # Window drag manager for borderless windows (long-press to drag).
+        self.window_drag = WindowDragManager(threshold=0.5)
+
         # Should we clear the screenshot at the start of the next interaction?
         self.clear_screenshot = False
 
@@ -960,6 +967,22 @@ class Interface:
         """
 
         return tuple(pygame.display.get_display_bounds())
+
+    def on_move(self):
+        """
+        Called when the player moves the window.
+        """
+
+        if not (renpy.windows or renpy.macintosh or renpy.linux):
+            return
+
+        if renpy.game.preferences.fullscreen or renpy.game.preferences.maximized:
+            return
+
+        pos = pygame.display.get_position()
+
+        renpy.game.preferences.window_position = pos
+        renpy.game.preferences.window_position_layout = self.get_display_layout()
 
     def start(self):
         """
@@ -1333,7 +1356,10 @@ class Interface:
         window.
         """
 
-        if renpy.session.get("_keep_renderer", False):
+        # Only skip re-initialization when there actually is a renderer to
+        # keep. If draw is None (for example after a reload that could not
+        # restore it), the "keep" fast path would dereference None.
+        if renpy.display.draw is not None and renpy.session.get("_keep_renderer", False):
             renpy.display.render.models = renpy.display.draw.info.get("models", False)
             return
 
@@ -2365,6 +2391,14 @@ class Interface:
 
         if not self.started:
             self.start()
+        elif renpy.display.draw is None:
+            # An utter restart (Shift+R / renpy.utter_restart) tears the
+            # renderer down in reload_all() without necessarily rebuilding
+            # this Interface. Recover by running the full display startup
+            # again instead of dereferencing None in interact_core.
+            renpy.display.log.write("Renderer missing at interaction start, restarting display.")
+            self.started = False
+            self.start()
 
         if self.clear_screenshot:
             self.lose_screenshot()
@@ -3243,6 +3277,17 @@ class Interface:
                     needs_redraw = True
                     video_frame_drawn = True
 
+                # playing() takes the global audio lock once for the movie
+                # channel and once per displayable channel. Cache it per loop
+                # iteration, but keep it lazy: most frames short-circuit
+                # before any of the checks below needs it.
+                playing_cache = []
+
+                def video_playing():
+                    if not playing_cache:
+                        playing_cache.append(renpy.display.video.playing())
+                    return playing_cache[0]
+
                 if renpy.display.render.check_redraws():
                     needs_redraw = True
 
@@ -3315,11 +3360,20 @@ class Interface:
                         old_timeout_time = self.timeout_time
 
                 # Process the invoke queue.
+                had_invokes = False
+
                 while self.invoke_queue:
+                    had_invokes = True
                     fn, args, kwargs = self.invoke_queue.pop(0)
                     rv = fn(*args, **kwargs)
                     if rv is not None:
                         return False, rv
+
+                # A callback queued with invoke_in_main_thread may have
+                # started or stopped a movie, so discard the cached value
+                # before the remaining decisions sample the state again.
+                if had_invokes:
+                    playing_cache.clear()
 
                 # Decide to run prediction.
                 if did_redraw and (can_block or (frame >= renpy.config.idle_frame) or (self.force_prediction)):
@@ -3487,10 +3541,21 @@ class Interface:
 
                     continue
 
-                # Window moves are handled by the renderer, which saves the position once the window
-                # stops moving.
+                # Handle window moves.
                 if ev.type == pygame.WINDOWMOVED:
+                    self.on_move()
                     continue
+
+                # Handle long-press window drag for borderless windows.
+                if (
+                    renpy.config.borderless_window
+                    and renpy.config.borderless_window_drag
+                    and not self.fullscreen
+                    and ev.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION)
+                ):
+                    window = pygame.display.get_window()
+                    if self.window_drag.handle_event(ev, window):
+                        continue
 
                 # If we're ignoring touch events, and get a mouse up, stop
                 # ignoring those events.

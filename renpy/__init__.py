@@ -164,6 +164,9 @@ bytecode_version: int = 1
 windows: bool = False
 macintosh: bool = False
 linux: bool = False
+freebsd: bool = False
+haiku: bool = False
+openharmony: bool = False
 android: bool = False
 ios: bool = False
 emscripten: bool = False
@@ -171,12 +174,24 @@ emscripten: bool = False
 # Should we enable experimental features and debugging?
 experimental = "RENPY_EXPERIMENTAL" in os.environ
 
+# Should the reload backup check every module global for picklability on
+# startup? Normally this is only done when pickling the backup fails, which
+# is the only time the "Cannot pickle renpy.x = ..." diagnostic is useful.
+# Set RENPY_DEBUG_PICKLE to run the full check on every startup as well.
+debug_pickle = "RENPY_DEBUG_PICKLE" in os.environ
+
 if platform.win32_ver()[0]:
     windows = True
 elif os.environ.get("RENPY_PLATFORM", "").startswith("ios"):
     ios = True
 elif platform.mac_ver()[0]:
     macintosh = True
+elif platform.system() == "FreeBSD":
+    freebsd = True
+elif platform.system() == "Haiku" or sys.platform == "haiku1":
+    haiku = True
+elif platform.system() == "OpenHarmony":
+    openharmony = True
 elif "ANDROID_PRIVATE" in os.environ:
     android = True
 elif sys.platform == "emscripten" or "RENPY_EMSCRIPTEN" in os.environ:
@@ -303,7 +318,21 @@ class Backup:
             self.backup_module(m)
 
         # A pickled version of self.objects.
-        self.objects_pickle = pickle.dumps(self.objects, highest=True)
+        try:
+            self.objects_pickle = pickle.dumps(self.objects, highest=True)
+        except Exception:
+            # Locate the offending module globals before re-raising. This
+            # preserves the "Cannot pickle renpy.x = ..." diagnostic that
+            # used to be printed for every variable on every startup.
+            try:
+                self.diagnose_unpicklable()
+            except Exception as e:
+                print("Pickle diagnosis failed:", repr(e))
+
+            raise
+
+        if debug_pickle:
+            self.diagnose_unpicklable()
 
         self.objects = {}
 
@@ -346,13 +375,25 @@ class Backup:
             self.variables[mod, k] = idv
             self.objects[idv] = v
 
-            # If we have a problem pickling things, uncomment the next block.
+    def diagnose_unpicklable(self):
+        """
+        Prints a diagnostic for each module global that cannot be pickled.
+        Called when backup() fails to pickle self.objects, or on every
+        startup when RENPY_DEBUG_PICKLE is set.
+        """
+
+        for (mod, k), idv in self.variables.items():
+            v = self.objects[idv]
 
             try:
                 pickle.dumps(v, highest=True)
             except Exception:
                 print("Cannot pickle", name + "." + k, "=", repr(v))
-                print("Reduce Ex is:", repr(v.__reduce_ex__(pickle.PROTOCOL)))
+
+                try:
+                    print("Reduce Ex is:", repr(v.__reduce_ex__(pickle.PROTOCOL)))
+                except Exception as e:
+                    print("Reduce Ex failed:", repr(e))
 
     def restore(self):
         """
