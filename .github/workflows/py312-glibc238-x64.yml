@@ -64,7 +64,7 @@ jobs:
           -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_INSTALL_PREFIX=/usr/local \
           -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF \
-          -DSDLIMAGE_PNG_LIBPNG=OFF -DSDL_INSTALL_TESTS=OFF -DSDLIMAGE_VENDORED=ON
+          -DSDL_INSTALL_TESTS=OFF
         cmake --build "$RUNNER_TEMP/build-sdl3" -j"$(nproc)"
         cmake --install "$RUNNER_TEMP/build-sdl3"
 
@@ -72,7 +72,7 @@ jobs:
         cmake -S "$RUNNER_TEMP/SDL_image-release-3.4.0" -B "$RUNNER_TEMP/build-sdlimage" -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_INSTALL_PREFIX=/usr/local \
-          -DSDLIMAGE_VENDORED=OFF -DSDLIMAGE_TESTS=OFF -DSDLIMAGE_INSTALL_TESTS=OFF
+          -DSDLIMAGE_VENDORED=OFF -DSDLIMAGE_TESTS=OFF -DSDLIMAGE_INSTALL_TESTS=OFF -DSDLIMAGE_DEPS_SHARED=OFF
         cmake --build "$RUNNER_TEMP/build-sdlimage" -j"$(nproc)"
         cmake --install "$RUNNER_TEMP/build-sdlimage"
 
