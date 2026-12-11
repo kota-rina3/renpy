@@ -45,8 +45,7 @@ jobs:
         set -e
         # 依赖清单取自 SDL 3.4.0 docs/README-linux.md 的 Ubuntu 22.04+ 全套，
         # 缺 libxtst-dev 就会报 "Couldn't find dependency package for XTEST"。
-        apt install -y --no-install-recommends \
-          build-essential cmake ninja-build curl git make pkg-config \
+        apt install -y build-essential cmake ninja-build curl git make pkg-config \
           libasound2-dev libpulse-dev libsndio-dev libpipewire-0.3-dev \
           libjack-jackd2-dev libfribidi-dev libthai-dev \
           libdbus-1-dev libibus-1.0-dev libudev-dev libdecor-0-dev \
@@ -56,7 +55,7 @@ jobs:
           libxi-dev libxinerama-dev libxrender-dev libxss-dev libxtst-dev \
           libxt-dev libxv-dev libxxf86vm-dev \
           libpng-dev libjpeg-dev libwebp-dev libtiff-dev \
-          zlib1g-dev libbrotli-dev
+          zlib1g-dev libbrotli-dev libavif-dev
         # 可选依赖，缺了不阻塞（liburing 只在较新的发行版里有）
         apt install -y --no-install-recommends liburing-dev || true
 
