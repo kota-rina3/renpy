@@ -132,6 +132,11 @@ default preferences.text_cps = 0
 default preferences.afm_time = 18
 
 
+## Disable migration from an older, less secure save integrity system.
+
+define config.save_token_ecdsa = False
+
+
 ## Icon ########################################################################
 ##
 ## The icon displayed on the taskbar or dock.
