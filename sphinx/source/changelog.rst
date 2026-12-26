@@ -101,6 +101,12 @@ Studio Code support.
 Fixes
 -----
 
+:func:`FileSaveName` returns the save name with square-bracket interpolations removed, so the save and load screens
+of existing games show a save name that contains square brackets without the bracketed text, instead of interpolating
+it, which raised an error when the brackets did not name a variable. The save and load screens of new games call it with
+``brackets=True`` and show the result with ``substitute False``, so the whole save name is shown, and it is not
+translated there. See :ref:`incompatible-8.6.3`.
+
 Movies whose resolution changes partway through, as some VP8 and VP9 files do, play correctly, instead of showing
 corrupted frames or crashing. This affected movies shown with a mask, and movies not stored with 4:2:0 chroma
 subsampling.
@@ -119,6 +125,9 @@ Fixed a crash that occasionally occured while stopping a movie.
 
 On the web, an audio file that can't be opened plays nothing, instead of freezing the browser tab. This affected
 browsers that use the wasm decoder (see :var:`config.webaudio_required_types`), such as Safari.
+
+On Android, a game that goes to the background releases the audio device, instead of keeping it open, which prevented
+the phone or tablet from sleeping and drained the battery.
 
 :func:`im.Blur` correctly blurs small images, and images cropped with :func:`im.Crop`, instead of reading and
 writing memory outside the image, which could crash the game or blur the wrong pixels. Very large blur radii are
@@ -151,6 +160,14 @@ current contents of the layer, instead of raising an AttributeError.
 
 On the web, games with many script files load faster. While loading, Ren'Py yields to the browser at most about once
 every 15 milliseconds, instead of up to twice for every script file.
+
+On the web, pinching a touchscreen zooms the page containing the game, and dragging with two fingers pans it,
+instead of the browser ignoring the gesture.
+
+A touch that the system cancels, such as one a web browser takes over to zoom the page, is not treated as a click,
+instead of activating the button under the finger or advancing dialogue. To detect this, the ``FINGERCANCELED``
+event is enabled by default, so the event methods of creator-defined displayables receive it. See
+:doc:`pygame_events`.
 
 :func:`renpy.invoke_in_new_context` restores dynamic variables when the function returns, instead of leaking them
 into the calling context, which could leave history recording off or overlays hidden after a yes/no prompt.
